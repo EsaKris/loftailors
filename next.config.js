@@ -14,16 +14,20 @@ const previewOnly = !!process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'prod
 let hashes = []; try { hashes = JSON.parse(fs.readFileSync('.csp-hashes.json', 'utf8')).scriptHashes || []; } catch {}
 const common = [
   "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'", "form-action 'self'",
-  "img-src 'self' data: blob:", "font-src 'self' https://fonts.gstatic.com", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "manifest-src 'self'", "frame-src 'none'", "worker-src 'none'",
 ];
 const prodOnly = dev ? [] : ['upgrade-insecure-requests'];
-const storeCsp = [...common, `script-src 'self' ${hashes.length ? hashes.join(' ') : "'unsafe-inline'"}`, "connect-src 'self'", ...prodOnly].join('; ');
+// Meta Pixel (ads tracking) is allowed on the public storefront and the order-confirmation page only, never on admin or login pages.
+const FB_SCRIPT = 'https://connect.facebook.net', FB_NET = 'https://www.facebook.com';
+const imgSrc = (extra = '') => `img-src 'self' data: blob:${extra}`;
+const storeCsp = [...common, imgSrc(' ' + FB_NET), `script-src 'self' ${hashes.length ? hashes.join(' ') : "'unsafe-inline'"} ${FB_SCRIPT}`, `connect-src 'self' ${FB_NET} ${FB_SCRIPT}`, ...prodOnly].join('; ');
 // Admin / login / order pages are built by Next.js, which injects its own inline bootstrap scripts, so 'unsafe-inline' is needed here.
 // Everything else (framing, plugins, third-party scripts, outside connections, form targets) is still locked down.
 let supabaseOrigin = '';
 try { supabaseOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '').origin; } catch {}
-const appCsp = [...common, `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`, `connect-src 'self'${supabaseOrigin ? ' ' + supabaseOrigin : ''}${dev ? ' ws: wss:' : ''}`, ...prodOnly].join('; ');
+const appCsp = [...common, imgSrc(), `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`, `connect-src 'self'${supabaseOrigin ? ' ' + supabaseOrigin : ''}${dev ? ' ws: wss:' : ''}`, ...prodOnly].join('; ');
+const orderCsp = appCsp.replace(imgSrc(), imgSrc(' ' + FB_NET)).replace("script-src 'self' 'unsafe-inline'", `script-src 'self' 'unsafe-inline' ${FB_SCRIPT}`).replace(/connect-src 'self'/, `connect-src 'self' ${FB_NET} ${FB_SCRIPT}`);
 
 const baseSecurity = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -62,7 +66,8 @@ module.exports = {
       { source: '/', headers: [csp(storeCsp)] },
       { source: '/index.html', headers: [csp(storeCsp)] },
       // Private app pages and APIs: never indexed, never cached by browsers/CDNs
-      ...['/admin/:path*', '/login', '/forgot-password', '/reset-password', '/order/:path*', '/unsubscribe'].map(source => ({ source, headers: [csp(appCsp), noindex, noStore] })),
+      ...['/admin/:path*', '/login', '/forgot-password', '/reset-password', '/unsubscribe'].map(source => ({ source, headers: [csp(appCsp), noindex, noStore] })),
+      { source: '/order/:path*', headers: [csp(orderCsp), noindex, noStore] },
       { source: '/order/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },   // order URLs carry the payment reference
       { source: '/api/:path*', headers: [noindex] },
       { source: '/api/admin/:path*', headers: [noStore] },

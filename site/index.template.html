@@ -142,8 +142,13 @@ footer{padding:0 clamp(10px,1.6vw,20px) clamp(10px,1.6vw,20px)}.foot{background:
 .sgtable tbody th{font-weight:800}.sgtable tr:last-child th,.sgtable tr:last-child td{border-bottom:0}
 @media (max-width:820px){.sg{grid-template-columns:1fr}}
 </style>
+<script>
+/* Meta Pixel: only on the live site, so tests and previews do not pollute ad data */
+if(/(^|\.)loftailors\.com$/.test(location.hostname)){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','450990217177052');fbq('track','PageView')}
+</script>
 </head>
 <body>
+<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=450990217177052&ev=PageView&noscript=1"></noscript>
 <div id="prog"></div>
 <header id="hd"><div class="wrap"><a class="logo" href="#top"><img src="/assets/img/logo.webp" alt="LOFT logo" width="36" height="36">LOFT</a>
 <nav class="hnav" aria-label="Main"><a href="#shop">Shop</a><a href="#details">Details</a><a href="#size-guide">Sizes</a><a href="#gallery">Gallery</a><a href="#faq">FAQ</a></nav>
@@ -301,6 +306,10 @@ let SOLD=[],DEL=null,WA_ON=false,CARD_OK=null,WHY="",PREVIEW=false;
 const SID=(()=>{try{let s=sessionStorage.getItem("loft_s");if(!s){s=Math.random().toString(36).slice(2,12)+Date.now().toString(36);sessionStorage.setItem("loft_s",s)}return s}catch(_){return"anon"+Math.random().toString(36).slice(2,12)}})();
 function track(e,p){try{const b=JSON.stringify({s:SID,e,p});navigator.sendBeacon?navigator.sendBeacon("/api/track",new Blob([b],{type:"text/plain"})):fetch("/api/track",{method:"POST",body:b,keepalive:true})}catch(_){}}
 track("view");
+// Meta Pixel helper (does nothing if the pixel is not loaded, e.g. on a test site or with an ad blocker)
+function fb(e,p,id){try{if(!window.fbq)return;id?fbq("track",e,p||{},{eventID:id}):fbq("track",e,p||{})}catch(_){}}
+const FB_ID="loft-joggers";
+fb("ViewContent",{content_name:"LOFT Joggers",content_ids:[FB_ID],content_type:"product",value:CFG.single,currency:"NGN"});
 
 // ---------- pricing (mirrors the server rule: every 2 = pair price; free socks only for 1 or 2 joggers (set in admin); free caps by quantity) ----------
 const listOn=()=>CFG.list>CFG.single;
@@ -321,7 +330,7 @@ let locks=0;const lock=on=>{locks=Math.max(0,locks+(on?1:-1));document.body.styl
 function updateCount(){const q=totalQty();$("#cc").textContent=q;const b=$("#cartBtn");b.classList.remove("bump");void b.offsetWidth;if(q)b.classList.add("bump")}
 function addToCart(){if(!sel.size){const e=$("#sizeErr");e.textContent="Please choose a size first.";$("#sizes").classList.remove("shake");void $("#sizes").offsetWidth;$("#sizes").classList.add("shake");return false}
  if(totalQty()+sel.qty>CFG.maxQty){toast("Maximum "+CFG.maxQty+" joggers per order");return false}
- const l=cart.find(x=>x.size===sel.size&&x.colour===sel.colour);l?l.qty+=sel.qty:cart.push({size:sel.size,colour:sel.colour,qty:sel.qty});persist();track("offer_click",{q:totalQty()});updateCount();renderCart();renderDealbox();return true}
+ const l=cart.find(x=>x.size===sel.size&&x.colour===sel.colour);l?l.qty+=sel.qty:cart.push({size:sel.size,colour:sel.colour,qty:sel.qty});persist();track("offer_click",{q:totalQty()});fb("AddToCart",{content_name:"LOFT Joggers",content_ids:[FB_ID],content_type:"product",contents:[{id:FB_ID,quantity:sel.qty}],value:price(sel.qty).sub,currency:"NGN"});updateCount();renderCart();renderDealbox();return true}
 function lineHTML(l,i){return`<div class="line"><img src="/assets/img/front.webp" alt="" width="68" height="76"><div class="m"><b>LOFT Joggers</b><small>${l.colour} · Size ${l.size}</small><br><div class="mini"><button type="button" data-d="-1" data-i="${i}" aria-label="Fewer">−</button><span>${l.qty}</span><button type="button" data-d="1" data-i="${i}" aria-label="More">+</button></div></div><button class="rm" type="button" data-rm="${i}">Remove</button></div>`}
 function sumInner(withItems){const q=totalQty(),p=price(q);let h="";if(withItems)h+=cart.map(l=>`<div class="si"><img src="/assets/img/front.webp" alt="" width="60" height="68"><div><b>LOFT Joggers</b><small>${l.colour} · Size ${l.size}</small></div><em>×${l.qty}</em></div>`).join("");
  h+='<div class="sdl">'+`<div><span>Joggers (${q})</span><span>${listOn()?`<s style="color:var(--mute);margin-right:6px">${N(p.was)}</s>`:""}${N(p.full)}</span></div>`+(p.save>0?`<div class="save"><span>Pair deal</span><span>−${N(p.save)}</span></div>`:"");
@@ -362,7 +371,7 @@ $("#mainimg").onclick=e=>{const s=e.currentTarget,r=s.getBoundingClientRect();s.
 const co=$("#co");$("#f_state").innerHTML='<option value="">Select state</option>'+STATES.map(s=>`<option>${s}</option>`).join("");
 const v=id=>$("#"+id).value.trim();
 function renderSum(){$("#sumt").innerHTML=sumInner(true);upd()}
-function openCo(){if(!totalQty()){toast("Your cart is empty");return}closeCart();track("checkout_open");renderSum();co.hidden=false;lock(true);co.scrollTop=0;if(location.hash!=="#checkout")location.hash="checkout"}
+function openCo(){if(!totalQty()){toast("Your cart is empty");return}closeCart();track("checkout_open");fb("InitiateCheckout",{content_ids:[FB_ID],content_type:"product",contents:[{id:FB_ID,quantity:totalQty()}],num_items:totalQty(),value:price(totalQty()).sub,currency:"NGN"});renderSum();co.hidden=false;lock(true);co.scrollTop=0;if(location.hash!=="#checkout")location.hash="checkout"}
 function closeCo(){if(co.hidden)return;co.hidden=true;lock(false);if(location.hash==="#checkout")location.hash="shop"}
 $("#toCo").onclick=openCo;$("#coBack").onclick=()=>{closeCo();openCart()};$("#coLogo").onclick=()=>{closeCo()};
 addEventListener("hashchange",()=>{if(location.hash!=="#checkout"&&!co.hidden){co.hidden=true;lock(false)}});
