@@ -1,0 +1,116 @@
+/* LOFT tracking: the ONE place the Meta Pixel and Google Analytics are installed.
+   This file is generated into public/tracking.js by scripts/prebuild.mjs. The IDs come from the environment variables
+   META_PIXEL_ID and GA_MEASUREMENT_ID (set them in Vercel). Do not paste pixel or gtag snippets anywhere else.
+   Every page calls window.loftTrack(name, data); this file turns that into the right Meta and Google events. */
+(function (w, d) {
+  if (w.__loftTracking) return;               // never install twice
+  w.__loftTracking = true;
+  var C = /*__CONFIG__*/{};
+  var PID = 'loft-joggers', NAME = 'LOFT Joggers', CUR = 'NGN';
+  var onOrder = /^\/order\//.test(location.pathname);
+
+  var track = function () {};                 // safe no-op when tracking is off (tests, previews, localhost, ad blockers)
+  track.ids = function () { return {}; };
+  w.loftTrack = track;
+
+  // Only the real site reports. Tests and previews must not pollute ad data.
+  if (!C.hosts || C.hosts.indexOf(location.hostname) === -1) return;
+  var metaOn = !!C.meta, gaOn = !!C.ga;
+  if (!metaOn && !gaOn) return;
+
+  /* ── Facebook click id, so a Facebook/Instagram ad click can be matched to the sale ── */
+  function cookie(n) { var m = d.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
+  function clickId() {
+    try {
+      var q = new URLSearchParams(location.search).get('fbclid');
+      if (q && /^[\w-]{10,300}$/.test(q)) localStorage.setItem('loft_fbclid', JSON.stringify({ id: q, t: Date.now() }));
+      var s = JSON.parse(localStorage.getItem('loft_fbclid') || 'null');
+      return s && Date.now() - s.t < 7 * 864e5 ? s : null;
+    } catch (e) { return null; }
+  }
+  clickId();
+  track.ids = function () {
+    var fbp = cookie('_fbp'), fbc = cookie('_fbc'), c = clickId();
+    if (!fbc && c) fbc = 'fb.1.' + c.t + '.' + c.id;
+    return { fbp: fbp, fbc: fbc };
+  };
+
+  /* ── Meta Pixel (installed once) ── */
+  var metaReady = !metaOn, waiters = [];
+  function metaLoaded() { metaReady = true; var f; while ((f = waiters.shift())) f(); }
+  function whenMeta(fn) { metaReady ? fn() : waiters.push(fn); }
+  if (metaOn) {
+    if (!w.fbq) {
+      var f = w.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); };
+      if (!w._fbq) w._fbq = f;
+      f.push = f; f.loaded = true; f.version = '2.0'; f.queue = [];
+      var s = d.createElement('script');
+      s.async = true; s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+      s.onload = s.onerror = metaLoaded;
+      d.head.appendChild(s);
+    } else metaReady = true;
+    w.fbq('init', C.meta);
+    if (!onOrder) w.fbq('track', 'PageView');   // order pages carry the payment reference in the address, so no automatic page view there
+  }
+
+  /* ── Google Analytics 4 (installed once) ── */
+  if (gaOn) {
+    w.dataLayer = w.dataLayer || [];
+    w.gtag = function () { w.dataLayer.push(arguments); };
+    w.gtag('js', new Date());
+    w.gtag('config', C.ga, onOrder ? { send_page_view: false } : {});
+    var g = d.createElement('script');
+    g.async = true; g.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(C.ga);
+    d.head.appendChild(g);
+  }
+
+  function meta(ev, p, id) { if (!metaOn) return; try { id ? w.fbq('track', ev, p || {}, { eventID: id }) : w.fbq('track', ev, p || {}); } catch (e) {} }
+  function ga(ev, p) { if (!gaOn) return; try { w.gtag('event', ev, p || {}); } catch (e) {} }
+  var item = function (q, total) { q = q || 1; return { item_id: PID, item_name: NAME, price: Math.round((total || 0) / q), quantity: q }; };
+  var cart = function (o) { return { content_ids: [PID], content_type: 'product', contents: [{ id: PID, quantity: o.qty || 1 }], num_items: o.qty || 1, value: o.value || 0, currency: CUR }; };
+
+  var E = {
+    // Someone looked at the joggers
+    view_content: function (o) {
+      meta('ViewContent', { content_name: NAME, content_ids: [PID], content_type: 'product', value: o.value, currency: CUR });
+      ga('view_item', { currency: CUR, value: o.value, items: [item(1, o.value)] });
+    },
+    add_to_cart: function (o) {
+      meta('AddToCart', Object.assign({ content_name: NAME }, cart(o)));
+      ga('add_to_cart', { currency: CUR, value: o.value, items: [item(o.qty, o.value)] });
+    },
+    begin_checkout: function (o) {
+      meta('InitiateCheckout', cart(o));
+      ga('begin_checkout', { currency: CUR, value: o.value, items: [item(o.qty, o.value)] });
+    },
+    // They tapped "Pay securely by card"
+    add_payment_info: function (o) {
+      meta('AddPaymentInfo', cart(o));
+      ga('add_payment_info', { currency: CUR, value: o.value, payment_type: 'card', items: [item(o.qty, o.value)] });
+    },
+    // They placed an order through WhatsApp (counted as a lead, with its value)
+    whatsapp_order: function (o) {
+      meta('Lead', { content_name: NAME, value: o.value, currency: CUR });
+      ga('generate_lead', { currency: CUR, value: o.value });
+    },
+    // They opened a WhatsApp chat to ask a question
+    whatsapp_chat: function () {
+      meta('Contact');
+      ga('contact', { method: 'whatsapp' });
+    },
+    // Payment confirmed by Paystack. Sent once per order. The order number is the event id, which is what lets Meta
+    // match this browser event with the server-side one (so a sale is never counted twice) and lets Google skip duplicates.
+    purchase: function (o) {
+      var orig = location.pathname + location.search + location.hash, done = false;
+      function restore() { if (done) return; done = true; try { history.replaceState(null, '', orig); } catch (e) {} }
+      // The address contains the payment reference: hide it while Meta reads the page address, then put it back.
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      meta('Purchase', Object.assign({ content_name: NAME }, cart(o)), o.orderId);
+      ga('purchase', { transaction_id: o.orderId, currency: CUR, value: o.value, items: [item(o.qty, o.value)], page_location: location.origin + location.pathname });
+      whenMeta(function () { setTimeout(restore, 1500); });
+      setTimeout(restore, 8000);
+    },
+  };
+
+  w.loftTrack = Object.assign(function (name, o) { try { if (E[name]) E[name](o || {}); } catch (e) {} }, { ids: track.ids });
+})(window, document);

@@ -4,6 +4,7 @@ import { sendOrderEmail } from './email';
 import { notify } from './notify';
 import { backupOrder } from './sheets';
 import { deductGifts } from './gifts';
+import { sendMetaPurchase } from './meta-capi';
 
 // The ONLY place an order becomes "paid". Always asks Paystack directly (server-side),
 // checks amount + currency against what we stored, and is safe to call many times.
@@ -37,6 +38,8 @@ export async function settlePayment(reference: string): Promise<{ ok: boolean; s
     const { data: vs } = await db.from('variant_stock').select('id,size,colour,stock,low_stock_at');
     for (const v of vs || []) if (v.stock <= v.low_stock_at) await notify('stock', `${v.stock <= 0 ? 'Out of stock' : 'Low stock'}: ${v.colour} ${v.size}`, `${v.stock} left`, '/admin/inventory', `low:${v.id}:${v.stock}`);
     await sendOrderEmail(pay.order_id, 'payment_confirmation');
+    // Tell Meta about the sale from the server too (covers iPhones, Facebook's in-app browser and ad blockers). Never blocks or breaks the order.
+    await sendMetaPurchase(pay.order_id, typeof d.metadata === 'object' ? d.metadata?.fb : undefined);
   }
   return { ok: true, status: 'successful' };
 }

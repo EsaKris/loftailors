@@ -12,6 +12,8 @@ import { sendOrderEmail } from '@/lib/email';
 export const maxDuration = 30;
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 const clean = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+// Facebook browser/click ids sent by the storefront (format-checked, so nothing odd can be stored or forwarded).
+const fbId = (v: unknown, re: RegExp) => { const s = String(v ?? '').trim(); return s.length <= 400 && re.test(s) ? s : undefined; };
 
 export async function POST(req: Request) {
   if (limited('checkout:' + ipOf(req), 30, 10 * 60_000)) return bad('Too many requests. Please wait a few minutes.', 429);
@@ -105,7 +107,12 @@ export async function POST(req: Request) {
 
   try {
     const reference = `${o.order_number}-${Date.now().toString(36)}`;
-    const tx = await initTx({ email, amountKobo: o.total_kobo, reference, callbackUrl: `${process.env.SITE_URL}/order/status`, metadata: { order_number: o.order_number } });
+    // Only when the Meta Conversions API is switched on: remember who clicked the ad, so the paid order can be reported to Meta from the server.
+    const fb = process.env.META_CAPI_ACCESS_TOKEN ? {
+      p: fbId(b.fb?.fbp, /^fb\.\d\.\d{10,14}\.\d{4,20}$/), c: fbId(b.fb?.fbc, /^fb\.\d\.\d{10,14}\.[\w-]{10,300}$/),
+      ip: ipOf(req) !== 'x' ? ipOf(req) : undefined, ua: (req.headers.get('user-agent') || '').slice(0, 400) || undefined,
+    } : undefined;
+    const tx = await initTx({ email, amountKobo: o.total_kobo, reference, callbackUrl: `${process.env.SITE_URL}/order/status`, metadata: { order_number: o.order_number, ...(fb ? { fb } : {}) } });
     const { error: pe } = await db.from('payments').insert({ order_id: o.id, reference, amount_kobo: o.total_kobo, currency: 'NGN' });
     if (pe) console.error(`checkout ${o.order_number}: payment row not saved for ${reference}`, pe.message);
     await settleSide();

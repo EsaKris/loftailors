@@ -1,7 +1,8 @@
 // Runs automatically before `npm run dev` and `npm run build`.
 // Fills in your real site address (SITE_URL) and writes every SEO / verification / security file the storefront needs:
 //   public/index.html, robots.txt, sitemap.xml (with images), manifest.webmanifest,
-//   .well-known/security.txt, the Google Search Console verification file (optional)
+//   .well-known/security.txt, the Google Search Console verification file (optional),
+//   public/tracking.js (the single Meta Pixel + Google Analytics install, IDs from META_PIXEL_ID / GA_MEASUREMENT_ID)
 //   and .csp-hashes.json (so next.config.js can lock scripts down with a Content-Security-Policy).
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -39,6 +40,19 @@ let html = readFileSync('site/index.template.html', 'utf8')
   .replaceAll('__SITE_URL__', site).replaceAll('__BUILD_DATE__', iso).replaceAll('__PRICE_VALID_UNTIL__', until);
 if (!indexable) html = html.replace(/<meta name="robots"[^>]*>/, '<meta name="robots" content="noindex, nofollow">').replace(/<meta name="googlebot"[^>]*>/, '');
 writeFileSync('public/index.html', html);
+
+// ── Tracking: ONE file installs the Meta Pixel and Google Analytics (IDs come from environment variables) ──
+// Only the real site reports (the host of SITE_URL, with and without www), so tests, previews and localhost never touch your ad data.
+const metaId = (E.META_PIXEL_ID || '').trim(), gaId = (E.GA_MEASUREMENT_ID || '').trim().toUpperCase();
+const metaOk = /^\d{8,20}$/.test(metaId), gaOk = /^G-[A-Z0-9]{6,14}$/.test(gaId);
+if (!metaId) console.warn('! META_PIXEL_ID is not set: the Meta Pixel is OFF.');
+else if (!metaOk) console.warn('! META_PIXEL_ID must be digits only (Events Manager > Data sources > your pixel). The Meta Pixel is OFF.');
+if (!gaId) console.warn('! GA_MEASUREMENT_ID is not set: Google Analytics is OFF.');
+else if (!gaOk) console.warn('! GA_MEASUREMENT_ID must look like G-XXXXXXXXXX (GA4 > Admin > Data streams). Google Analytics is OFF.');
+let trackHosts = [];
+try { const h = new URL(site).hostname; if (!isLocal) trackHosts = [h, h.startsWith('www.') ? h.slice(4) : 'www.' + h]; } catch {}
+const trackCfg = { meta: metaOk ? metaId : '', ga: gaOk ? gaId : '', hosts: trackHosts };
+writeFileSync('public/tracking.js', readFileSync('site/tracking.template.js', 'utf8').replace('/*__CONFIG__*/{}', JSON.stringify(trackCfg)));
 
 // ── robots.txt ──
 const blocked = ['/admin', '/api/', '/login', '/order/', '/unsubscribe'];
@@ -92,4 +106,4 @@ const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*type="applicatio
   .map(m => `'sha256-${createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
 writeFileSync('.csp-hashes.json', JSON.stringify({ scriptHashes: hashes }));
 
-console.log(`✓ storefront built for ${site} (${indexable ? 'indexable' : 'NOINDEX: local or preview build'}); ${hashes.length} inline script hash(es)`);
+console.log(`✓ storefront built for ${site} (${indexable ? 'indexable' : 'NOINDEX: local or preview build'}); ${hashes.length} inline script hash(es); tracking: Meta Pixel ${trackCfg.meta ? 'ON' : 'off'}, Google Analytics ${trackCfg.ga ? 'ON' : 'off'}${trackHosts.length ? '' : ' (reports nowhere on a local build)'}`);

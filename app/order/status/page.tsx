@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { naira } from '@/lib/offers';
 import AutoRefresh from '@/components/AutoRefresh';
 import ClearCart from '@/components/ClearCart';
-import MetaPurchase from '@/components/MetaPurchase';
+import TrackPurchase from '@/components/TrackPurchase';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your LOFT order' };
 
@@ -27,7 +27,7 @@ export default async function Status({ searchParams }: { searchParams: { referen
       <style>{CSS}</style>
       {wait && <AutoRefresh />}
       {ok && <ClearCart />}
-      {ok && o && <MetaPurchase orderNumber={o.order_number} value={Math.round(o.total_kobo) / 100} quantity={o.order_items.length} />}
+      {ok && o && <TrackPurchase orderNumber={o.order_number} value={Math.round(o.total_kobo) / 100} quantity={o.order_items.length} />}
       <a href="/" className="cf-logo"><img src="/assets/img/logo.webp" alt="" width="34" height="34" />LOFT</a>
       <section className="cf-hero">
         <div className={`cf-badge ${ok ? 'ok' : wait ? 'wait' : 'bad'}`}>{ok ? <svg viewBox="0 0 52 52" width="52" height="52"><path className="tick" d="M14 27l8 8 16-17" fill="none" stroke="#0a0a0a" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg> : wait ? <span className="spin" /> : <svg viewBox="0 0 52 52" width="44" height="44"><path d="M16 16l20 20M36 16L16 36" stroke="#fff" strokeWidth="5" strokeLinecap="round" /></svg>}</div>

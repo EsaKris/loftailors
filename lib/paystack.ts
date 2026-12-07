@@ -10,7 +10,7 @@ export async function verifyTx(reference: string) {
   const r = await fetch(`${API}/transaction/verify/${encodeURIComponent(reference)}`, { headers: H(), cache: 'no-store' });
   const j = await r.json();
   if (!r.ok || !j.status) throw new Error(j.message || 'Paystack verify failed');
-  return j.data as { status: string; amount: number; currency: string; channel?: string; fees?: number; paid_at?: string; reference: string };
+  return j.data as { status: string; amount: number; currency: string; channel?: string; fees?: number; paid_at?: string; reference: string; metadata?: any };
 }
 export async function refundTx(reference: string, amountKobo: number) {
   const r = await fetch(`${API}/refund`, { method: 'POST', headers: H(), body: JSON.stringify({ transaction: reference, amount: amountKobo }) });

@@ -18,16 +18,20 @@ const common = [
   "manifest-src 'self'", "frame-src 'none'", "worker-src 'none'",
 ];
 const prodOnly = dev ? [] : ['upgrade-insecure-requests'];
-// Meta Pixel (ads tracking) is allowed on the public storefront and the order-confirmation page only, never on admin or login pages.
+// Meta Pixel and Google Analytics (tracking) are allowed on the public storefront and the order-confirmation page only, never on admin or login pages.
 const FB_SCRIPT = 'https://connect.facebook.net', FB_NET = 'https://www.facebook.com';
+const GA_SCRIPT = 'https://*.googletagmanager.com';
+const GA_NET = 'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://www.google.com';
 const imgSrc = (extra = '') => `img-src 'self' data: blob:${extra}`;
-const storeCsp = [...common, imgSrc(' ' + FB_NET), `script-src 'self' ${hashes.length ? hashes.join(' ') : "'unsafe-inline'"} ${FB_SCRIPT}`, `connect-src 'self' ${FB_NET} ${FB_SCRIPT}`, ...prodOnly].join('; ');
+const storeCsp = [...common, imgSrc(` ${FB_NET} ${GA_NET}`), `script-src 'self' ${hashes.length ? hashes.join(' ') : "'unsafe-inline'"} ${FB_SCRIPT} ${GA_SCRIPT}`, `connect-src 'self' ${FB_NET} ${FB_SCRIPT} ${GA_NET}`, ...prodOnly].join('; ');
 // Admin / login / order pages are built by Next.js, which injects its own inline bootstrap scripts, so 'unsafe-inline' is needed here.
-// Everything else (framing, plugins, third-party scripts, outside connections, form targets) is still locked down.
+// Everything else (framing, plugins, outside connections, form targets) is still locked down. Only the order page may talk to Meta and Google.
 let supabaseOrigin = '';
 try { supabaseOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '').origin; } catch {}
-const appCsp = [...common, imgSrc(), `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`, `connect-src 'self'${supabaseOrigin ? ' ' + supabaseOrigin : ''}${dev ? ' ws: wss:' : ''}`, ...prodOnly].join('; ');
-const orderCsp = appCsp.replace(imgSrc(), imgSrc(' ' + FB_NET)).replace("script-src 'self' 'unsafe-inline'", `script-src 'self' 'unsafe-inline' ${FB_SCRIPT}`).replace(/connect-src 'self'/, `connect-src 'self' ${FB_NET} ${FB_SCRIPT}`);
+const appPolicy = (tracking) => [...common, imgSrc(tracking ? ` ${FB_NET} ${GA_NET}` : ''),
+  `script-src 'self' 'unsafe-inline'${tracking ? ` ${FB_SCRIPT} ${GA_SCRIPT}` : ''}${dev ? " 'unsafe-eval'" : ''}`,
+  `connect-src 'self'${supabaseOrigin ? ' ' + supabaseOrigin : ''}${tracking ? ` ${FB_NET} ${FB_SCRIPT} ${GA_NET}` : ''}${dev ? ' ws: wss:' : ''}`, ...prodOnly].join('; ');
+const appCsp = appPolicy(false), orderCsp = appPolicy(true);
 
 const baseSecurity = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },

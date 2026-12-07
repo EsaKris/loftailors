@@ -33,6 +33,15 @@ if (E.PAYSTACK_SECRET_KEY) {
   else if (E.PAYSTACK_SECRET_KEY.startsWith('sk_live_')) wn('Paystack key is a LIVE key. Real money will move.');
   else no('PAYSTACK_SECRET_KEY should start with sk_test_ or sk_live_ (do not use the pk_ public key)');
 }
+// Tracking (optional)
+if (!E.META_PIXEL_ID) wn('META_PIXEL_ID is empty: the Meta Pixel is off.');
+else if (!/^\d{8,20}$/.test(E.META_PIXEL_ID.trim())) no('META_PIXEL_ID must be digits only (Events Manager > your pixel).');
+else ok('Meta Pixel ID looks right');
+if (!E.GA_MEASUREMENT_ID) wn('GA_MEASUREMENT_ID is empty: Google Analytics is off.');
+else if (!/^G-[A-Z0-9]{6,14}$/i.test(E.GA_MEASUREMENT_ID.trim())) no('GA_MEASUREMENT_ID must look like G-XXXXXXXXXX (GA4 > Admin > Data streams).');
+else ok('Google Analytics ID looks right');
+if (E.META_PIXEL_ID && !E.META_CAPI_ACCESS_TOKEN) wn('META_CAPI_ACCESS_TOKEN is empty: purchases are reported by the browser only, so some Facebook/Instagram sales (iPhone, in-app browser, ad blockers) will be missed.');
+if (E.META_TEST_EVENT_CODE) wn('META_TEST_EVENT_CODE is set: server events go to the Test events tab only. Remove it before you go live.');
 if (bad) { console.log(`\n${bad} problem(s). Fix the lines above, then run again.`); process.exit(1); }
 
 // 2. Supabase
@@ -72,6 +81,15 @@ if (E.RESEND_API_KEY) {
     const r = await fetch('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${E.RESEND_API_KEY}` } });
     if (r.ok) ok('Resend accepted your key'); else if (r.status === 401 || r.status === 403) ok('Resend key looks valid (sending-only keys cannot list domains, which is fine)'); else wn(`Resend answered ${r.status}`);
   } catch (e) { wn(`Could not reach Resend: ${e.message}`); }
+}
+
+// 5. Meta Conversions API (optional)
+if (/^\d{8,20}$/.test((E.META_PIXEL_ID || '').trim()) && E.META_CAPI_ACCESS_TOKEN) {
+  try {
+    const r = await fetch(`https://graph.facebook.com/v25.0/${E.META_PIXEL_ID.trim()}?fields=name&access_token=${encodeURIComponent(E.META_CAPI_ACCESS_TOKEN.trim())}`);
+    const j = await r.json().catch(() => ({}));
+    r.ok && j.id ? ok(`Meta accepted the Conversions API token (pixel "${j.name}")`) : wn(`Meta did not accept the token for this pixel (${r.status}): ${j.error?.message || 'unknown'}`);
+  } catch (e) { wn(`Could not reach Meta: ${e.message}`); }
 }
 
 console.log(`\n${bad ? `${bad} problem(s) to fix.` : 'Everything is wired.'}${warn ? ` ${warn} note(s).` : ''}`);

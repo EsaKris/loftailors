@@ -21,7 +21,7 @@ next-env.d.ts
 .env.development
 .env.production
 .env.test
-.env.example
+!.env.example
 # Google service-account key files and any private keys / certificates
 *-service-account*.json
 service-account*.json
@@ -40,6 +40,7 @@ id_rsa*
 /public/robots.txt
 /public/sitemap.xml
 /public/manifest.webmanifest
+/public/tracking.js
 /public/.well-known/security.txt
 /public/google*.html
 /.csp-hashes.json

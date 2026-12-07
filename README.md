@@ -121,6 +121,15 @@ New design: dark sidebar with icons and grouped sections, a slide-in menu on pho
 - **Dashboard body**: welcome header with a pill range switch (Today, 7, 30, 90 days); four KPI cards with change versus the previous period and a sparkline; a revenue (or orders) area chart; orders-by-status donut; offers-sold bars; joggers-sold-per-day bars; recent orders; and a right column with your profile and quick buttons, "Needs attention" reminders and a month calendar with dots on days that had paid orders. Staff see orders instead of revenue.
 - **Light and dark**: the moon/sun button in the sidebar switches the whole admin and remembers your choice.
 
+## Tracking: Meta Pixel + Google Analytics (single install)
+- **One file does it all.** `scripts/prebuild.mjs` writes `public/tracking.js` from `site/tracking.template.js`. The storefront and the order-confirmation page both load that one file; there is no other pixel or gtag code anywhere.
+- **IDs live in environment variables** (set them in Vercel, then redeploy because they are read at build time): `META_PIXEL_ID`, `GA_MEASUREMENT_ID`, and for server-side purchase reporting `META_CAPI_ACCESS_TOKEN` (optional `META_TEST_EVENT_CODE` while testing).
+- **It only reports from your real domain** (the host in `SITE_URL`, with or without www). Localhost and Vercel previews send nothing.
+- **Funnel events** (same moments in Meta and GA4): product viewed, add to cart, checkout opened, pay tapped, WhatsApp order, WhatsApp chat, purchase.
+- **Purchase is reported twice on purpose, and counted once.** The browser sends it from the order page and the server sends it when Paystack confirms the payment (`lib/meta-capi.ts`). Both use the order number as the event id, so Meta merges them. The server copy catches buyers whose browser never reported (iPhones, Facebook's in-app browser, ad blockers).
+- **Add to your GA4 property:** Admin > Data streams > your stream > Configure tag settings > List unwanted referrals > add `paystack.co` and `checkout.paystack.com`, so a buyer returning from Paystack is not counted as a visit from Paystack.
+- **Test:** Meta Events Manager > Test events (browser: paste your live site address; server: set `META_TEST_EVENT_CODE`), and GA4 > Admin > DebugView.
+
 ## Left out on purpose
 Two-factor sign-in (as requested), a multi-product catalogue (single product), PostHog (replaced by the built-in funnel).
 
