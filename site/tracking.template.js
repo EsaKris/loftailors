@@ -40,15 +40,18 @@
   function metaLoaded() { metaReady = true; var f; while ((f = waiters.shift())) f(); }
   function whenMeta(fn) { metaReady ? fn() : waiters.push(fn); }
   if (metaOn) {
-    if (!w.fbq) {
-      var f = w.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); };
-      if (!w._fbq) w._fbq = f;
-      f.push = f; f.loaded = true; f.version = '2.0'; f.queue = [];
-      var s = d.createElement('script');
-      s.async = true; s.src = 'https://connect.facebook.net/en_US/fbevents.js';
-      s.onload = s.onerror = metaLoaded;
-      d.head.appendChild(s);
-    } else metaReady = true;
+    // Meta's own base code, exactly as Facebook gives it (the ID is the only thing we fill in, from META_PIXEL_ID).
+    !function(f,b,e,v,n,t,s)
+    {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+    n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];
+    s.parentNode.insertBefore(t,s)}(w, d,'script',
+    'https://connect.facebook.net/en_US/fbevents.js');
+    // Our own addition: learn when Meta's script has loaded (used to hide the payment reference while it reads the page address).
+    var fbs = d.querySelector('script[src^="https://connect.facebook.net/en_US/fbevents.js"]');
+    if (fbs) { fbs.addEventListener('load', metaLoaded); fbs.addEventListener('error', metaLoaded); } else metaLoaded();
     w.fbq('init', C.meta);
     if (!onOrder) w.fbq('track', 'PageView');   // order pages carry the payment reference in the address, so no automatic page view there
   }

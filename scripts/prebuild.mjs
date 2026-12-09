@@ -15,7 +15,7 @@ if (file) for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
 const E = process.env;
 let site = (E.SITE_URL || '').trim().replace(/\/+$/, '');
 if (!site && E.VERCEL_PROJECT_PRODUCTION_URL) site = 'https://' + E.VERCEL_PROJECT_PRODUCTION_URL;
-if (!site) { site = 'http://localhost:3000'; console.warn('! SITE_URL is not set: using http://localhost:3000 in share/search tags. Set it before deploying.'); }
+if (!site) { site = 'https://www.loftailors.com/'; console.warn('! SITE_URL is not set: using https://www.loftailors.com/ in share/search tags. Set it before deploying.'); }
 const isLocal = /^https?:\/\/(localhost|127\.|0\.0\.0\.0)/.test(site);
 if (!isLocal && !site.startsWith('https://')) console.warn('! SITE_URL should start with https:// in production.');
 // Preview deployments and local builds must never be indexed (prevents duplicate-content and leaked staging pages).
@@ -53,6 +53,10 @@ let trackHosts = [];
 try { const h = new URL(site).hostname; if (!isLocal) trackHosts = [h, h.startsWith('www.') ? h.slice(4) : 'www.' + h]; } catch {}
 const trackCfg = { meta: metaOk ? metaId : '', ga: gaOk ? gaId : '', hosts: trackHosts };
 writeFileSync('public/tracking.js', readFileSync('site/tracking.template.js', 'utf8').replace('/*__CONFIG__*/{}', JSON.stringify(trackCfg)));
+// Meta's <noscript> fallback (counts a page view for visitors with JavaScript off). Real site only, never on previews or local builds.
+html = html.replace('<!--META_NOSCRIPT-->', metaOk && indexable
+  ? `<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=${metaId}&ev=PageView&noscript=1"/></noscript>` : '');
+writeFileSync('public/index.html', html);
 
 // ── robots.txt ──
 const blocked = ['/admin', '/api/', '/login', '/order/', '/unsubscribe'];

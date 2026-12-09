@@ -123,6 +123,7 @@ New design: dark sidebar with icons and grouped sections, a slide-in menu on pho
 
 ## Tracking: Meta Pixel + Google Analytics (single install)
 - **One file does it all.** `scripts/prebuild.mjs` writes `public/tracking.js` from `site/tracking.template.js`. The storefront and the order-confirmation page both load that one file; there is no other pixel or gtag code anywhere.
+- **Meta's own base code is used as given** (inside `tracking.js`), with the pixel ID filled in from `META_PIXEL_ID`, plus Meta's `<noscript>` fallback on the live storefront.
 - **IDs live in environment variables** (set them in Vercel, then redeploy because they are read at build time): `META_PIXEL_ID`, `GA_MEASUREMENT_ID`, and for server-side purchase reporting `META_CAPI_ACCESS_TOKEN` (optional `META_TEST_EVENT_CODE` while testing).
 - **It only reports from your real domain** (the host in `SITE_URL`, with or without www). Localhost and Vercel previews send nothing.
 - **Funnel events** (same moments in Meta and GA4): product viewed, add to cart, checkout opened, pay tapped, WhatsApp order, WhatsApp chat, purchase.
