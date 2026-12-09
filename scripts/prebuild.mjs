@@ -15,7 +15,7 @@ if (file) for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
 const E = process.env;
 let site = (E.SITE_URL || '').trim().replace(/\/+$/, '');
 if (!site && E.VERCEL_PROJECT_PRODUCTION_URL) site = 'https://' + E.VERCEL_PROJECT_PRODUCTION_URL;
-if (!site) { site = 'https://www.loftailors.com/'; console.warn('! SITE_URL is not set: using https://www.loftailors.com/ in share/search tags. Set it before deploying.'); }
+if (!site) { site = 'http://localhost:3000'; console.warn('! SITE_URL is not set: using http://localhost:3000 in share/search tags. Set it before deploying.'); }
 const isLocal = /^https?:\/\/(localhost|127\.|0\.0\.0\.0)/.test(site);
 if (!isLocal && !site.startsWith('https://')) console.warn('! SITE_URL should start with https:// in production.');
 // Preview deployments and local builds must never be indexed (prevents duplicate-content and leaked staging pages).
