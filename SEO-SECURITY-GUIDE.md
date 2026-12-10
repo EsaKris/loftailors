@@ -78,7 +78,7 @@ merchants.google.com > claim your website > add the jogger product with the same
 
 - Set `SITE_URL` in Vercel Production to `https://www.loftailors.com` (no trailing slash).
 - In Supabase Authentication → URL Configuration, set Site URL to `https://www.loftailors.com`.
-- Add `https://www.loftailors.com/reset-password` to the allowed Redirect URLs. Keep localhost only for local development if needed.
+- Add `https://www.loftailors.com/reset-password` to the allowed Redirect URLs.
 - Redeploy after changing Vercel environment variables.
 - Admin login now links to `/forgot-password`; recovery emails return to `/reset-password`.
 - The reset page consumes the Supabase recovery session in the browser, updates the password through Supabase Auth, signs out, and asks the administrator to sign in again through the existing admin login flow.

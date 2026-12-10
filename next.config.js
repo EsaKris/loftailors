@@ -33,9 +33,22 @@ const appPolicy = (tracking) => [...common, imgSrc(tracking ? ` ${FB_NET} ${GA_N
   `connect-src 'self'${supabaseOrigin ? ' ' + supabaseOrigin : ''}${tracking ? ` ${FB_NET} ${FB_SCRIPT} ${GA_NET}` : ''}${dev ? ' ws: wss:' : ''}`, ...prodOnly].join('; ');
 const appCsp = appPolicy(false), orderCsp = appPolicy(true);
 
+// ── TEMPORARY setup mode (off by default) ──
+// Meta's event setup tool injects its own script into the page and may use a frame, so a strict policy makes it say "pixel not detected".
+// Set META_SETUP_MODE=1 in Vercel, redeploy, run the tool, then DELETE the variable and redeploy again. Only the public storefront is relaxed; admin/login/order stay locked.
+const setupMode = process.env.META_SETUP_MODE === '1';
+const FB_ALL = 'https://*.facebook.com https://*.facebook.net https://*.fbcdn.net';
+const storeCspFinal = !setupMode ? storeCsp : storeCsp
+  .replace("frame-ancestors 'none'", `frame-ancestors ${FB_ALL}`)
+  .replace("frame-src 'none'", `frame-src ${FB_ALL}`)
+  .replace(/script-src ([^;]*)/, `script-src $1 ${FB_ALL}`)
+  .replace(/connect-src ([^;]*)/, `connect-src $1 ${FB_ALL}`)
+  .replace(/img-src ([^;]*)/, `img-src $1 ${FB_ALL}`)
+  .replace(/style-src ([^;]*)/, `style-src $1 ${FB_ALL}`);
+
 const baseSecurity = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'X-Frame-Options', value: 'DENY' },
+  ...(setupMode ? [] : [{ key: 'X-Frame-Options', value: 'DENY' }]),   // setup mode: framing is limited to Meta by the CSP instead
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=(), browsing-topics=()' },
   { key: 'X-DNS-Prefetch-Control', value: 'off' },
@@ -68,8 +81,8 @@ module.exports = {
     return [
       { source: '/:path*', headers: baseSecurity },
       // Public storefront
-      { source: '/', headers: [csp(storeCsp)] },
-      { source: '/index.html', headers: [csp(storeCsp)] },
+      { source: '/', headers: [csp(storeCspFinal)] },
+      { source: '/index.html', headers: [csp(storeCspFinal)] },
       // Private app pages and APIs: never indexed, never cached by browsers/CDNs
       ...['/admin/:path*', '/login', '/forgot-password', '/reset-password', '/unsubscribe'].map(source => ({ source, headers: [csp(appCsp), noindex, noStore, coop] })),
       { source: '/order/:path*', headers: [csp(orderCsp), noindex, noStore] },
