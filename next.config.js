@@ -38,7 +38,6 @@ const baseSecurity = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=(), browsing-topics=()' },
-  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   { key: 'X-DNS-Prefetch-Control', value: 'off' },
   { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
   ...(dev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]),
@@ -46,6 +45,8 @@ const baseSecurity = [
 ];
 const noindex = { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' };
 const noStore = { key: 'Cache-Control', value: 'private, no-store, max-age=0' };
+// Cross-Origin-Opener-Policy is NOT sent on the public storefront: Meta's event setup tool opens the site as a popup and needs window.opener to talk to it.
+const coop = { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' };
 const csp = (v) => ({ key: 'Content-Security-Policy', value: v });
 
 module.exports = {
@@ -70,7 +71,7 @@ module.exports = {
       { source: '/', headers: [csp(storeCsp)] },
       { source: '/index.html', headers: [csp(storeCsp)] },
       // Private app pages and APIs: never indexed, never cached by browsers/CDNs
-      ...['/admin/:path*', '/login', '/forgot-password', '/reset-password', '/unsubscribe'].map(source => ({ source, headers: [csp(appCsp), noindex, noStore] })),
+      ...['/admin/:path*', '/login', '/forgot-password', '/reset-password', '/unsubscribe'].map(source => ({ source, headers: [csp(appCsp), noindex, noStore, coop] })),
       { source: '/order/:path*', headers: [csp(orderCsp), noindex, noStore] },
       { source: '/order/:path*', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },   // order URLs carry the payment reference
       { source: '/api/:path*', headers: [noindex] },

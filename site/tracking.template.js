@@ -22,6 +22,8 @@
   function cookie(n) { var m = d.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
   function clickId() {
     try {
+      var ad = new URLSearchParams(location.search).get('ad_id');
+      if (ad && /^\d{6,25}$/.test(ad)) localStorage.setItem('loft_adid', JSON.stringify({ id: ad, t: Date.now() }));
       var q = new URLSearchParams(location.search).get('fbclid');
       if (q && /^[\w-]{10,300}$/.test(q)) localStorage.setItem('loft_fbclid', JSON.stringify({ id: q, t: Date.now() }));
       var s = JSON.parse(localStorage.getItem('loft_fbclid') || 'null');
@@ -32,7 +34,9 @@
   track.ids = function () {
     var fbp = cookie('_fbp'), fbc = cookie('_fbc'), c = clickId();
     if (!fbc && c) fbc = 'fb.1.' + c.t + '.' + c.id;
-    return { fbp: fbp, fbc: fbc };
+    var out = { fbp: fbp, fbc: fbc };
+    try { var a = JSON.parse(localStorage.getItem('loft_adid') || 'null'); if (a && Date.now() - a.t < 7 * 864e5) { out.ad = a.id; out.at = Math.floor(a.t / 1000); } } catch (e) {}
+    return out;
   };
 
   /* ── Meta Pixel (installed once) ── */

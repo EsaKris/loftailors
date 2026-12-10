@@ -10,7 +10,7 @@ const norm = (v?: string | null) => (v || '').trim().toLowerCase();
 const hashed = (v?: string | null) => { const n = norm(v); return n ? sha(n) : undefined; };
 const compact = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')) as T;
 
-export async function sendMetaPurchase(orderId: string, fb?: { p?: string; c?: string; ip?: string; ua?: string }) {
+export async function sendMetaPurchase(orderId: string, fb?: { p?: string; c?: string; a?: string; at?: number; ip?: string; ua?: string }) {
   const pixel = (process.env.META_PIXEL_ID || '').trim(), token = (process.env.META_CAPI_ACCESS_TOKEN || '').trim();
   if (!/^\d{8,20}$/.test(pixel) || !token) return;
   try {
@@ -26,11 +26,12 @@ export async function sendMetaPurchase(orderId: string, fb?: { p?: string; c?: s
     const now = Math.floor(Date.now() / 1000);
     const qty = (o.order_items || []).length || 1;
     const site = (process.env.SITE_URL || '').replace(/\/+$/, '');
+    const eventTime = paid && now - paid < 6 * 86400 ? paid : now;
     const body: any = {
       access_token: token,
       data: [{
         event_name: 'Purchase',
-        event_time: paid && now - paid < 6 * 86400 ? paid : now,   // Meta rejects events older than 7 days
+        event_time: eventTime,   // Meta rejects events older than 7 days
         event_id: o.order_number,
         action_source: 'website',
         event_source_url: `${site}/order/status`,
@@ -47,7 +48,29 @@ export async function sendMetaPurchase(orderId: string, fb?: { p?: string; c?: s
     if (process.env.META_TEST_EVENT_CODE) body.test_event_code = process.env.META_TEST_EVENT_CODE.trim();
     const ver = /^v\d+\.\d+$/.test(process.env.META_GRAPH_VERSION || '') ? process.env.META_GRAPH_VERSION : 'v25.0';
     const r = await fetch(`https://graph.facebook.com/${ver}/${pixel}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(3500) });
-    if (!r.ok) console.error(`Meta Conversions API rejected Purchase for ${o.order_number} (${r.status}):`, (await r.text().catch(() => '')).slice(0, 300));
+    if (!r.ok) { console.error(`Meta Conversions API rejected Purchase for ${o.order_number} (${r.status}):`, (await r.text().catch(() => '')).slice(0, 300)); return; }
+
+    // Custom attribution passback (optional). Needs META_CUSTOM_ATTRIBUTION=1 and a Meta ad id captured from the ad link (?ad_id={{ad.id}}).
+    // Must reach Meta within 48 hours of the Purchase, so it is sent right after it. Official event name is AppendAttribution.
+    if (process.env.META_CUSTOM_ATTRIBUTION === '1' && fb?.a && fb?.at) {
+      const share = Math.min(1, Math.max(0, Number(process.env.META_ATTRIBUTION_SHARE ?? 1) || 1));
+      const value = Math.round(o.total_kobo) / 100;
+      const ev = (process.env.META_APPEND_EVENT_NAME || 'AppendAttribution').trim();
+      const ap: any = {
+        access_token: token,
+        data: [{
+          event_name: ev, event_time: now, event_id: `loft-attr:${o.order_number}:${fb.a}`,
+          action_source: 'website', event_source_url: `${site}/order/status`,
+          attribution_data: { ad_id: fb.a, touchpoint_ts: fb.at, attribution_share: share, attribution_value: Math.round(value * share * 100) / 100 },
+          original_event_data: { event_name: 'Purchase', event_time: eventTime, order_id: o.order_number },
+          custom_data: { currency: 'NGN' },
+          user_data: body.data[0].user_data,
+        }],
+      };
+      if (body.test_event_code) ap.test_event_code = body.test_event_code;
+      const r2 = await fetch(`https://graph.facebook.com/${ver}/${pixel}/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ap), signal: AbortSignal.timeout(3500) });
+      if (!r2.ok) console.error(`Meta ${ev} rejected for ${o.order_number} (${r2.status}):`, (await r2.text().catch(() => '')).slice(0, 300));
+    }
   } catch (e: any) {
     console.error('Meta Conversions API error:', e?.message || e);
   }

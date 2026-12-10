@@ -110,6 +110,7 @@ export async function POST(req: Request) {
     // Only when the Meta Conversions API is switched on: remember who clicked the ad, so the paid order can be reported to Meta from the server.
     const fb = process.env.META_CAPI_ACCESS_TOKEN ? {
       p: fbId(b.fb?.fbp, /^fb\.\d\.\d{10,14}\.\d{4,20}$/), c: fbId(b.fb?.fbc, /^fb\.\d\.\d{10,14}\.[\w-]{10,300}$/),
+      a: fbId(b.fb?.ad, /^\d{6,25}$/), at: Number.isFinite(Number(b.fb?.at)) ? Math.floor(Number(b.fb.at)) : undefined,
       ip: ipOf(req) !== 'x' ? ipOf(req) : undefined, ua: (req.headers.get('user-agent') || '').slice(0, 400) || undefined,
     } : undefined;
     const tx = await initTx({ email, amountKobo: o.total_kobo, reference, callbackUrl: `${process.env.SITE_URL}/order/status`, metadata: { order_number: o.order_number, ...(fb ? { fb } : {}) } });
